@@ -1,0 +1,1410 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>ブラウザ鍵生成の試作アプリ</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #eef0f2;
+    --card: #ffffff;
+    --ink: #1c2126;
+    --muted: #5b656e;
+    --line: #d7dde2;
+    --field: #f5f7f8;
+    --accent: #2f4a5a;
+    --accent-ink: #ffffff;
+    --soft: #e8edf0;
+    --warn-bg: #fdf3e3;
+    --warn-line: #e3c58f;
+    --warn-ink: #6b4e12;
+    --ok: #1e6b45;
+    --ok-bg: #e4f2ea;
+    --ng: #9c2b2b;
+    --ng-bg: #fbe9e9;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14181b;
+      --card: #1e2429;
+      --ink: #e8ecef;
+      --muted: #a7b2ba;
+      --line: #333d44;
+      --field: #171d21;
+      --accent: #9fc3d8;
+      --accent-ink: #12202a;
+      --soft: #28323a;
+      --warn-bg: #33290f;
+      --warn-line: #7a5f22;
+      --warn-ink: #f0d48a;
+      --ok: #7fd6a8;
+      --ok-bg: #173326;
+      --ng: #f2a3a3;
+      --ng-bg: #3a1d1d;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+    line-height: 1.65;
+    padding: 20px 14px calc(28px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+  }
+  .card {
+    max-width: 760px;
+    margin: 0 auto;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 26px 24px 30px;
+  }
+  h1 { font-size: 1.45rem; line-height: 1.35; margin: 0 0 6px; letter-spacing: .01em; }
+  .lede { margin: 0 0 16px; color: var(--muted); font-size: .95rem; }
+  .warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    color: var(--warn-ink);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: .92rem;
+    margin-bottom: 18px;
+  }
+  .warn strong { display: block; margin-bottom: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .chip {
+    font-family: var(--mono);
+    font-size: .78rem;
+    background: var(--soft);
+    border-radius: 999px;
+    padding: 4px 11px;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+  }
+  .chip.bad { background: var(--ng-bg); color: var(--ng); }
+  section { border-top: 1px solid var(--line); padding: 20px 0 4px; margin-top: 18px; }
+  section:first-of-type { border-top: 0; margin-top: 6px; padding-top: 10px; }
+  h2 { font-size: 1.05rem; margin: 0 0 4px; }
+  h2 .step {
+    display: inline-block;
+    width: 1.55em; height: 1.55em;
+    line-height: 1.55em;
+    text-align: center;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: .85rem;
+    margin-right: 8px;
+    vertical-align: 2px;
+  }
+  .desc { color: var(--muted); font-size: .9rem; margin: 0 0 14px; }
+  .status {
+    font-size: .95rem;
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 11px 14px;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+  }
+  .status .fp { font-family: var(--mono); font-weight: 700; }
+  label { display: block; font-size: .88rem; font-weight: 600; margin: 12px 0 6px; }
+  input[type="text"], textarea {
+    width: 100%;
+    font: inherit;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    min-height: 48px;
+  }
+  textarea {
+    font-family: var(--mono);
+    font-size: .78rem;
+    line-height: 1.55;
+    resize: vertical;
+    overflow-wrap: anywhere;
+  }
+  input[type="text"] { font-family: var(--mono); font-size: .95rem; }
+  .btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 6px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    min-height: 50px;
+    padding: 12px 20px;
+    border-radius: 12px;
+    border: 1px solid var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    flex: 1 1 auto;
+  }
+  button.secondary { background: transparent; color: var(--ink); border-color: var(--line); }
+  button.danger { background: transparent; color: var(--ng); border-color: var(--ng); }
+  button.danger.armed { background: var(--ng); color: #fff; }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  .meta { font-family: var(--mono); font-size: .8rem; color: var(--muted); overflow-wrap: anywhere; margin: 8px 0 0; }
+  .result {
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-top: 12px;
+    font-size: .95rem;
+    overflow-wrap: anywhere;
+    display: none;
+  }
+  .result.show { display: block; }
+  .result.ok { background: var(--ok-bg); color: var(--ok); }
+  .result.ng { background: var(--ng-bg); color: var(--ng); }
+  .result .plain { font-family: var(--mono); font-weight: 700; }
+  .log {
+    background: var(--field);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-family: var(--mono);
+    font-size: .8rem;
+    line-height: 1.7;
+    max-height: 300px;
+    overflow-y: auto;
+    margin: 0;
+    padding-left: 14px;
+    list-style: none;
+  }
+  .log li { overflow-wrap: anywhere; }
+  .log .ms { color: var(--muted); }
+  .log .err { color: var(--ng); }
+  [hidden] { display: none !important; }
+  .diag-box {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 16px 16px;
+    margin-bottom: 14px;
+    background: var(--field);
+  }
+  .diag-box h2 { margin-bottom: 2px; }
+  .diag-box .desc { margin-bottom: 4px; }
+  .diag {
+    display: grid;
+    grid-template-columns: minmax(160px, 240px) 1fr;
+    gap: 6px 16px;
+    margin: 10px 0 4px;
+    font-size: .85rem;
+  }
+  .diag dt { color: var(--muted); font-family: var(--mono); overflow-wrap: anywhere; }
+  .diag dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+  .notes { margin: 0; padding-left: 1.25em; font-size: .9rem; color: var(--muted); }
+  .notes li { margin-bottom: 8px; }
+  .notes strong { color: var(--ink); }
+  @media (max-width: 560px) {
+    body { padding-left: 10px; padding-right: 10px; }
+    .card { padding: 20px 16px 24px; border-radius: 14px; }
+    .btns { flex-direction: column; }
+    button { width: 100%; }
+    .diag { grid-template-columns: 1fr; gap: 1px; }
+    .diag dd { margin-bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>🦝 ブラウザ鍵生成の試作</h1>
+  <p class="lede">パスキー (WebAuthn PRF) の承認で解錠する形を主役に、ブラウザ内で鍵を作る ECDH 方式も並べて実測する試作です。外部通信もサーバー保存もなく、すべてこのブラウザ内で完結します。</p>
+
+  <div class="warn">
+    <strong>実パスワードは入れないでください</strong>
+    扱うのは偽のテスト秘密だけです。実在のアプリ用パスワードや本物の秘密は、ここに入力しないでください。
+  </div>
+
+  <div class="diag-box">
+    <h2>環境診断</h2>
+    <p class="desc">パスキー登録がどの器で塞がれているかを切り分けるための常時表示です。失敗したら「診断をコピー」して貼ってください。</p>
+    <dl class="diag" id="diagList"></dl>
+    <div class="btns">
+      <button type="button" id="diagCopyBtn" class="secondary">診断をコピー</button>
+    </div>
+    <div id="diagFallback" hidden>
+      <label for="diagText">診断テキスト (選択してコピー)</label>
+      <textarea id="diagText" rows="11" readonly></textarea>
+    </div>
+    <div class="result" id="diagResult"></div>
+  </div>
+
+  <div class="chips" id="envChips" aria-label="実行環境の確認"></div>
+  <div class="result ng" id="envError" role="alert"></div>
+
+  <section>
+    <h2><span class="step">1</span>パスキーで解錠する (WebAuthn PRF)</h2>
+    <p class="desc">Face ID 等の承認でパスキーの PRF 拡張を評価し、その出力から暗号鍵を導出します。PRF の生出力は画面にも保存先にも出しません。保存するのは credential ID・公開値の salt・暗号文だけです。パスキーはこのドメイン (RP ID) に束縛され、復号のたびにもう一度承認が走ります。</p>
+    <div class="status" id="pkStatus">パスキーの状態を確認しています…</div>
+    <label for="pkCredOut">credential ID (base64)</label>
+    <textarea id="pkCredOut" rows="2" readonly placeholder="まだ登録されていません"></textarea>
+    <p class="meta" id="pkMeta"></p>
+    <div class="btns">
+      <button type="button" id="pkRegBtn">パスキーを登録する</button>
+      <button type="button" id="pkEvalBtn" class="secondary" disabled>PRF 評価を試す</button>
+    </div>
+    <p class="meta">登録は段A (PRF 拡張あり) → 段B (PRF 拡張なし) → 段C (最小形) の順に試し、成功したら止まります。失敗すると次の段の承認シートが続けて出る場合があります (キャンセルしても次の段が出ます)。各段の成否は状態ログに残ります。</p>
+    <div class="result" id="pkResult"></div>
+    <label for="pkSecretIn">テスト秘密 (偽の文字列だけ)</label>
+    <input type="text" id="pkSecretIn" value="fake-test-secret-0000-0000" autocomplete="off" spellcheck="false">
+    <div class="btns">
+      <button type="button" id="pkEncBtn" disabled>パスキーで暗号化して保存する</button>
+      <button type="button" id="pkDecBtn" class="secondary" disabled>パスキーで復号する</button>
+    </div>
+    <label for="pkCipherOut">保存された暗号文 JSON (コピー可能)</label>
+    <textarea id="pkCipherOut" rows="6" readonly placeholder="まだ暗号化されていません"></textarea>
+    <div class="btns">
+      <button type="button" id="pkCopyCipherBtn" class="secondary" disabled>暗号文 JSON をコピー</button>
+    </div>
+    <div class="result" id="pkDecResult"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">2</span>ECDH 鍵ペアを作る</h2>
+    <p class="desc">WebCrypto で ECDH P-256 鍵ペアを生成します。秘密鍵は extractable: false、用途は deriveKey / deriveBits のみ。鍵は IndexedDB に CryptoKey オブジェクトのまま保存されるので、再読み込み後も読み戻せます。</p>
+    <div class="status" id="keyStatus">鍵の状態を確認しています…</div>
+    <label for="pubKeyOut">公開鍵 (SPKI / base64)</label>
+    <textarea id="pubKeyOut" rows="4" readonly placeholder="まだ鍵がありません"></textarea>
+    <p class="meta" id="keyMeta"></p>
+    <div class="btns">
+      <button type="button" id="genBtn">鍵を生成する</button>
+      <button type="button" id="copyPubBtn" class="secondary" disabled>公開鍵をコピー</button>
+    </div>
+    <div class="btns">
+      <button type="button" id="exportBtn" class="secondary" disabled>秘密鍵の書き出しを試す</button>
+      <button type="button" id="deleteBtn" class="danger" disabled>鍵を削除する</button>
+    </div>
+    <div class="result" id="exportResult"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">3</span>テスト秘密を暗号化して保存する (ECDH)</h2>
+    <p class="desc">使い捨て ECDH 鍵ペアを作り、保存済み公開鍵との ECDH から HKDF-SHA256 で AES-GCM-256 鍵を導出して、ランダム IV で暗号化します。暗号文・IV・使い捨て公開鍵 (SPKI) を IndexedDB に保存します。</p>
+    <label for="secretIn">テスト秘密 (偽の文字列だけ)</label>
+    <input type="text" id="secretIn" value="fake-test-secret-0000-0000" autocomplete="off" spellcheck="false">
+    <div class="btns">
+      <button type="button" id="encBtn" disabled>暗号化して保存する</button>
+    </div>
+    <label for="cipherOut">保存された暗号文一式 (コピー可能)</label>
+    <textarea id="cipherOut" rows="7" readonly placeholder="まだ暗号化されていません"></textarea>
+    <div class="btns">
+      <button type="button" id="copyCipherBtn" class="secondary" disabled>暗号文一式をコピー</button>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="step">4</span>復号する (ECDH)</h2>
+    <p class="desc">IndexedDB の秘密鍵 (非抽出) で ECDH → HKDF → AES-GCM 復号します。ページを再読み込みしてから押すと、「鍵が残っていて、しかも使える」ことが確かめられます。</p>
+    <div class="btns">
+      <button type="button" id="decBtn" disabled>復号する</button>
+    </div>
+    <div class="result" id="decResult"></div>
+  </section>
+
+  <section>
+    <h2><span class="step">5</span>状態ログ</h2>
+    <p class="desc">各段の結果と所要時間です。</p>
+    <ul class="log" id="log" aria-live="polite"></ul>
+  </section>
+
+  <section>
+    <h2>注意書き</h2>
+    <ul class="notes">
+      <li><strong>パスキーはドメインに束縛されます。</strong>登録した RP ID (このページのドメイン) と違う場所では使えず、ドメインが変わると暗号文があっても解けません。</li>
+      <li><strong>PRF 対応は環境次第です。</strong>iOS 18.4 以降・macOS 15 以降の iCloud Keychain など、OS・ブラウザ・認証器が対応していないと prf.enabled が false になったり、評価結果が返らなかったりします。アプリ内ブラウザで塞がれる場合は、Safari 等の通常ブラウザで開いてください (ただし登録したドメインと同じ場所である必要があります)。</li>
+      <li><strong>PRF の生出力は保存しません。</strong>IndexedDB に残るのは credential ID、公開値の salt、暗号文だけです。解錠のたびにパスキー承認で PRF を評価し直します。</li>
+      <li><strong>XSS があれば鍵は使われ得ます。</strong>秘密鍵はバイト列として持ち出せなくても、このオリジンで悪意あるスクリプトが動けば、ページが開いている間は鍵を使って復号され得ます。非抽出性は「持ち出し」を防ぐもので、「利用」そのものは防ぎません。</li>
+      <li><strong>Safari では鍵を失う場合があります。</strong>ストレージ消去の対象になると IndexedDB の鍵が消え、保存済み暗号文は復号できなくなります。実運用では復旧手段が別途必要です。</li>
+      <li><strong>これは試作です。</strong>実秘密は入れないでください。鍵の保管場所はこのブラウザ・このオリジンの中だけであり、別のブラウザや端末には移りません。</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+(function () {
+  "use strict";
+
+  var DB_NAME = "browser-key-prototype";
+  var DB_VERSION = 1;
+  var STORE = "kv";
+  var HKDF_SALT = new TextEncoder().encode("browser-key-prototype-v1");
+  var HKDF_INFO = new TextEncoder().encode("ECDH-P256+HKDF-SHA256+AES-GCM-256");
+
+  var els = {};
+  ["diagList", "diagCopyBtn", "diagFallback", "diagText", "diagResult",
+   "envChips", "envError", "pkStatus", "pkCredOut", "pkMeta", "pkRegBtn", "pkEvalBtn",
+   "pkResult", "pkSecretIn", "pkEncBtn", "pkDecBtn", "pkCipherOut", "pkCopyCipherBtn",
+   "pkDecResult", "keyStatus", "pubKeyOut", "keyMeta", "genBtn", "copyPubBtn",
+   "exportBtn", "deleteBtn", "exportResult", "secretIn", "encBtn", "cipherOut",
+   "copyCipherBtn", "decBtn", "decResult", "log"].forEach(function (id) {
+    els[id] = document.getElementById(id);
+  });
+
+  var state = {
+    privateKey: null,
+    publicKey: null,
+    spkiB64: "",
+    fingerprint: "",
+    cipherRecord: null,
+    pkSupported: false,
+    pkCredentialIdB64: "",
+    pkPrfEnabled: null,
+    pkSaltB64: "",
+    pkCipherRecord: null,
+    pkRegStage: "",
+    pkRegistering: false,
+    diag: null
+  };
+
+  function log(message, ms, isError) {
+    var li = document.createElement("li");
+    if (isError) li.className = "err";
+    var time = new Date().toLocaleTimeString("ja-JP", { hour12: false });
+    li.textContent = time + "  " + message;
+    if (typeof ms === "number") {
+      var span = document.createElement("span");
+      span.className = "ms";
+      span.textContent = "  (" + ms.toFixed(1) + " ms)";
+      li.appendChild(span);
+    }
+    els.log.appendChild(li);
+    els.log.scrollTop = els.log.scrollHeight;
+  }
+
+  function timed(label, fn) {
+    var start = performance.now();
+    return Promise.resolve()
+      .then(fn)
+      .then(function (value) {
+        log(label, performance.now() - start, false);
+        return value;
+      }, function (err) {
+        log(label + " — 失敗: " + errName(err), performance.now() - start, true);
+        throw err;
+      });
+  }
+
+  function errName(err) {
+    if (!err) return "不明なエラー";
+    return (err.name || "Error") + (err.message ? ": " + err.message : "");
+  }
+
+  function bufToB64(buf) {
+    var bytes = new Uint8Array(buf);
+    var binary = "";
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+
+  function b64ToBuf(b64) {
+    var binary = atob(b64);
+    var bytes = new Uint8Array(binary.length);
+    for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes.buffer;
+  }
+
+  function bufToHex(buf) {
+    return Array.prototype.map.call(new Uint8Array(buf), function (b) {
+      return ("0" + b.toString(16)).slice(-2);
+    }).join("");
+  }
+
+  // ---------- IndexedDB ----------
+  function openDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, DB_VERSION);
+      req.onupgradeneeded = function () {
+        if (!req.result.objectStoreNames.contains(STORE)) {
+          req.result.createObjectStore(STORE);
+        }
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  function idbGet(db, key) {
+    return new Promise(function (resolve, reject) {
+      var req = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+
+  function idbPut(db, key, value) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(value, key);
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+
+  function idbDelete(db, key) {
+    return new Promise(function (resolve, reject) {
+      var tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(key);
+      tx.oncomplete = function () { resolve(); };
+      tx.onerror = function () { reject(tx.error); };
+    });
+  }
+
+  // ---------- 暗号の部品 ----------
+  function fingerprintOf(spkiBuf) {
+    return crypto.subtle.digest("SHA-256", spkiBuf).then(function (digest) {
+      return bufToHex(digest).slice(0, 16);
+    });
+  }
+
+  function deriveAesKey(privateKey, peerPublicKey, usages) {
+    return crypto.subtle.deriveBits(
+      { name: "ECDH", public: peerPublicKey }, privateKey, 256
+    ).then(function (sharedBits) {
+      return crypto.subtle.importKey("raw", sharedBits, "HKDF", false, ["deriveKey"]);
+    }).then(function (hkdfKey) {
+      return crypto.subtle.deriveKey(
+        { name: "HKDF", hash: "SHA-256", salt: HKDF_SALT, info: HKDF_INFO },
+        hkdfKey,
+        { name: "AES-GCM", length: 256 },
+        false,
+        usages
+      );
+    });
+  }
+
+  function sha256Hex(text) {
+    return crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))
+      .then(bufToHex);
+  }
+
+  // ---------- 画面の更新 ----------
+  function refreshUi() {
+    var hasKey = !!state.privateKey;
+    var hasCipher = !!state.cipherRecord;
+    if (hasKey) {
+      els.keyStatus.innerHTML = "鍵あり — 指紋 <span class=\"fp\"></span>";
+      els.keyStatus.querySelector(".fp").textContent = state.fingerprint;
+      els.pubKeyOut.value = state.spkiB64;
+      els.keyMeta.textContent =
+        "秘密鍵: extractable=" + state.privateKey.extractable +
+        " / usages=" + state.privateKey.usages.join(", ") +
+        " / algorithm=" + state.privateKey.algorithm.name + " " + state.privateKey.algorithm.namedCurve;
+      els.genBtn.textContent = "鍵を作り直す";
+    } else {
+      els.keyStatus.textContent = "鍵なし — まず鍵を生成してください";
+      els.pubKeyOut.value = "";
+      els.keyMeta.textContent = "";
+      els.genBtn.textContent = "鍵を生成する";
+    }
+    els.copyPubBtn.disabled = !hasKey;
+    els.exportBtn.disabled = !hasKey;
+    els.deleteBtn.disabled = !hasKey;
+    els.encBtn.disabled = !hasKey;
+    els.decBtn.disabled = !(hasKey && hasCipher);
+    els.copyCipherBtn.disabled = !hasCipher;
+    if (hasCipher) {
+      els.cipherOut.value = JSON.stringify({
+        v: 1,
+        alg: "ECDH-P256+HKDF-SHA256+AES-GCM-256",
+        ephemeralPublicKeySpki: state.cipherRecord.ephemeralSpkiB64,
+        iv: state.cipherRecord.ivB64,
+        ciphertext: state.cipherRecord.ciphertextB64
+      }, null, 2);
+    } else {
+      els.cipherOut.value = "";
+    }
+
+    var pkRegistered = !!state.pkCredentialIdB64;
+    var pkHasCipher = !!state.pkCipherRecord;
+    if (!state.pkSupported) {
+      els.pkStatus.textContent =
+        "このブラウザでは PublicKeyCredential が使えません。アプリ内ブラウザで塞がれている場合は、Safari 等の通常ブラウザで開いてください";
+    } else if (pkRegistered) {
+      els.pkStatus.innerHTML = "登録済み" +
+        (state.pkRegStage ? " (" + state.pkRegStage + "で成功)" : "") +
+        " — prf.enabled: <span class=\"fp\"></span>";
+      els.pkStatus.querySelector(".fp").textContent =
+        state.pkPrfEnabled === null ? "不明 (PRF 評価で判定)" : String(state.pkPrfEnabled);
+    } else {
+      els.pkStatus.textContent = "未登録 — まずパスキーを登録してください";
+    }
+    els.pkCredOut.value = state.pkCredentialIdB64;
+    els.pkMeta.textContent = pkRegistered
+      ? "salt: " + (state.pkSaltB64 ? "保存済み (公開値)" : "未生成") +
+        " / RP ID: " + (location.hostname || "(なし)") +
+        (state.pkRegStage ? " / 登録に成功した段: " + state.pkRegStage : "")
+      : "";
+    els.pkRegBtn.disabled = !state.pkSupported || state.pkRegistering;
+    if (!pkRegArmed) {
+      els.pkRegBtn.textContent = pkRegistered ? "パスキーを登録し直す" : "パスキーを登録する";
+    }
+    els.pkEvalBtn.disabled = !(state.pkSupported && pkRegistered);
+    els.pkEncBtn.disabled = !(state.pkSupported && pkRegistered);
+    els.pkDecBtn.disabled = !(state.pkSupported && pkRegistered && pkHasCipher);
+    els.pkCopyCipherBtn.disabled = !pkHasCipher;
+    els.pkCipherOut.value = pkHasCipher
+      ? JSON.stringify({
+          v: 1,
+          alg: "WebAuthn-PRF+HKDF-SHA256+AES-GCM-256",
+          iv: state.pkCipherRecord.ivB64,
+          ciphertext: state.pkCipherRecord.ciphertextB64
+        }, null, 2)
+      : "";
+  }
+
+  function showResult(el, ok, html) {
+    el.className = "result show " + (ok ? "ok" : "ng");
+    el.innerHTML = html;
+  }
+
+  function copyText(text, label, textareaEl) {
+    function fallback() {
+      textareaEl.focus();
+      textareaEl.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (e) { done = false; }
+      log(done ? label + "をコピーしました" : label + "は選択済みです。手動でコピーしてください");
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        log(label + "をコピーしました");
+      }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  // ---------- 操作 ----------
+  var genArmed = false;
+  var deleteArmed = false;
+  var pkRegArmed = false;
+
+  function disarm() {
+    genArmed = false;
+    deleteArmed = false;
+    pkRegArmed = false;
+    els.deleteBtn.classList.remove("armed");
+    els.deleteBtn.textContent = "鍵を削除する";
+    if (state.privateKey) els.genBtn.textContent = "鍵を作り直す";
+  }
+
+  function generateKey() {
+    if (state.privateKey && !genArmed) {
+      genArmed = true;
+      els.genBtn.textContent = "本当に作り直す (保存済み暗号文は復号できなくなります)";
+      log("鍵の作り直しは既存の暗号文を復号不能にします。もう一度押すと実行します");
+      return;
+    }
+    disarm();
+    timed("ECDH P-256 鍵ペアを生成 (extractable: false)", function () {
+      return crypto.subtle.generateKey(
+        { name: "ECDH", namedCurve: "P-256" },
+        false,
+        ["deriveKey", "deriveBits"]
+      );
+    }).then(function (pair) {
+      return timed("公開鍵を SPKI で書き出し、指紋を計算", function () {
+        return crypto.subtle.exportKey("spki", pair.publicKey).then(function (spki) {
+          return fingerprintOf(spki).then(function (fp) {
+            return { pair: pair, spkiB64: bufToB64(spki), fingerprint: fp };
+          });
+        });
+      });
+    }).then(function (result) {
+      return timed("鍵ペアを IndexedDB に保存 (CryptoKey のまま)", function () {
+        return openDb().then(function (db) {
+          return idbPut(db, "keyPair", {
+            privateKey: result.pair.privateKey,
+            publicKey: result.pair.publicKey,
+            spkiB64: result.spkiB64,
+            fingerprint: result.fingerprint,
+            createdAt: new Date().toISOString()
+          }).then(function () { return idbDelete(db, "cipher"); });
+        });
+      }).then(function () { return result; });
+    }).then(function (result) {
+      state.privateKey = result.pair.privateKey;
+      state.publicKey = result.pair.publicKey;
+      state.spkiB64 = result.spkiB64;
+      state.fingerprint = result.fingerprint;
+      state.cipherRecord = null;
+      els.decResult.className = "result";
+      els.exportResult.className = "result";
+      refreshUi();
+      log("鍵を保存しました。指紋 " + result.fingerprint + " — ページを再読み込みして読み戻しを確かめてください");
+    }).catch(function (err) {
+      log("鍵生成に失敗しました: " + errName(err), null, true);
+    });
+  }
+
+  function deleteKey() {
+    if (!deleteArmed) {
+      deleteArmed = true;
+      els.deleteBtn.classList.add("armed");
+      els.deleteBtn.textContent = "本当に削除する (鍵と暗号文が消えます)";
+      log("削除の確認: もう一度押すと鍵と保存済み暗号文を IndexedDB から消します");
+      return;
+    }
+    disarm();
+    timed("鍵と暗号文を IndexedDB から削除", function () {
+      return openDb().then(function (db) {
+        return idbDelete(db, "keyPair").then(function () {
+          return idbDelete(db, "cipher");
+        });
+      });
+    }).then(function () {
+      state.privateKey = null;
+      state.publicKey = null;
+      state.spkiB64 = "";
+      state.fingerprint = "";
+      state.cipherRecord = null;
+      els.decResult.className = "result";
+      els.exportResult.className = "result";
+      refreshUi();
+      log("鍵を削除しました");
+    }).catch(function (err) {
+      log("削除に失敗しました: " + errName(err), null, true);
+    });
+  }
+
+  function tryExport() {
+    var start = performance.now();
+    crypto.subtle.exportKey("pkcs8", state.privateKey).then(function () {
+      var ms = performance.now() - start;
+      log("exportKey('pkcs8', 秘密鍵) が成功してしまいました", ms, true);
+      showResult(els.exportResult, false,
+        "書き出しが成功しました。これは想定外です。秘密鍵が抽出可能になっています。");
+    }, function (err) {
+      var ms = performance.now() - start;
+      log("exportKey('pkcs8', 秘密鍵) は拒否されました: " + (err.name || "Error"), ms, false);
+      showResult(els.exportResult, true,
+        "書き出しは拒否されました。<br>" +
+        "エラー名: <span class=\"plain err-name\"></span><br>" +
+        "エラーメッセージ: <span class=\"plain err-msg\"></span><br>" +
+        "秘密鍵はバイト列として読み出せず、鍵として使うことだけができます。");
+      els.exportResult.querySelector(".err-name").textContent = err.name || "Error";
+      els.exportResult.querySelector(".err-msg").textContent =
+        err.message || "(メッセージなし)";
+    });
+  }
+
+  function encryptSecret() {
+    var plaintext = els.secretIn.value;
+    if (!plaintext) {
+      log("テスト秘密が空です。偽の文字列を入れてください", null, true);
+      return;
+    }
+    var ephemeralPair = null;
+    timed("使い捨て ECDH 鍵ペアを生成", function () {
+      return crypto.subtle.generateKey(
+        { name: "ECDH", namedCurve: "P-256" }, false, ["deriveKey", "deriveBits"]
+      );
+    }).then(function (pair) {
+      ephemeralPair = pair;
+      return timed("ECDH → HKDF-SHA256 で AES-GCM-256 鍵を導出", function () {
+        return deriveAesKey(pair.privateKey, state.publicKey, ["encrypt"]);
+      });
+    }).then(function (aesKey) {
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      return timed("AES-GCM で暗号化 (ランダム IV)", function () {
+        return crypto.subtle.encrypt(
+          { name: "AES-GCM", iv: iv }, aesKey, new TextEncoder().encode(plaintext)
+        );
+      }).then(function (ciphertext) {
+        return { iv: iv, ciphertext: ciphertext };
+      });
+    }).then(function (enc) {
+      return timed("使い捨て公開鍵を SPKI で書き出し", function () {
+        return crypto.subtle.exportKey("spki", ephemeralPair.publicKey);
+      }).then(function (spki) {
+        return sha256Hex(plaintext).then(function (hash) {
+          return {
+            ciphertextB64: bufToB64(enc.ciphertext),
+            ivB64: bufToB64(enc.iv.buffer),
+            ephemeralSpkiB64: bufToB64(spki),
+            plaintextSha256: hash,
+            createdAt: new Date().toISOString()
+          };
+        });
+      });
+    }).then(function (record) {
+      return timed("暗号文・IV・使い捨て公開鍵を IndexedDB に保存", function () {
+        return openDb().then(function (db) { return idbPut(db, "cipher", record); });
+      }).then(function () { return record; });
+    }).then(function (record) {
+      state.cipherRecord = record;
+      els.decResult.className = "result";
+      refreshUi();
+      log("暗号化して保存しました。暗号文は " +
+        Math.round(record.ciphertextB64.length * 3 / 4) + " バイトです");
+    }).catch(function (err) {
+      log("暗号化に失敗しました: " + errName(err), null, true);
+    });
+  }
+
+  function decryptSecret() {
+    var record = state.cipherRecord;
+    timed("使い捨て公開鍵 (SPKI) を読み込み", function () {
+      return crypto.subtle.importKey(
+        "spki", b64ToBuf(record.ephemeralSpkiB64),
+        { name: "ECDH", namedCurve: "P-256" }, true, []
+      );
+    }).then(function (ephemeralPublic) {
+      return timed("秘密鍵 (非抽出) で ECDH → HKDF-SHA256 鍵導出", function () {
+        return deriveAesKey(state.privateKey, ephemeralPublic, ["decrypt"]);
+      });
+    }).then(function (aesKey) {
+      return timed("AES-GCM で復号", function () {
+        return crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(record.ivB64)) },
+          aesKey,
+          b64ToBuf(record.ciphertextB64)
+        );
+      });
+    }).then(function (plainBuf) {
+      var plaintext = new TextDecoder().decode(plainBuf);
+      return sha256Hex(plaintext).then(function (hash) {
+        var matches = record.plaintextSha256
+          ? hash === record.plaintextSha256
+          : plaintext === els.secretIn.value;
+        log(matches
+          ? "復号できました。暗号化時点のテスト秘密と一致しています"
+          : "復号できましたが、暗号化時点のテスト秘密とは一致しません", null, !matches);
+        showResult(els.decResult, matches,
+          "復号結果: <span class=\"plain\"></span><br>" +
+          (matches
+            ? "暗号化時点のテスト秘密と一致しました。"
+            : "暗号化時点のテスト秘密とは一致しません。"));
+        els.decResult.querySelector(".plain").textContent = plaintext;
+      });
+    }).catch(function (err) {
+      log("復号に失敗しました: " + errName(err), null, true);
+      showResult(els.decResult, false,
+        "復号に失敗しました。<br>" +
+        "エラー名: <span class=\"plain err-name\"></span><br>" +
+        "エラーメッセージ: <span class=\"plain err-msg\"></span>");
+      els.decResult.querySelector(".err-name").textContent = err.name || "Error";
+      els.decResult.querySelector(".err-msg").textContent =
+        err.message || "(メッセージなし)";
+    });
+  }
+
+  // ---------- パスキー (WebAuthn PRF) ----------
+  function webAuthnHint(err) {
+    switch (err && err.name) {
+      case "NotAllowedError":
+        return "承認がキャンセルされたか、タイムアウト、またはアプリ内ブラウザ (WebView) でパスキーが塞がれている可能性があります。通常ブラウザ (Safari 等) で開いて試してください。";
+      case "SecurityError":
+        return "RP ID (ドメイン) の不一致、またはセキュアコンテキストでない可能性があります。登録したドメインと同じ場所で開いてください。";
+      case "NotSupportedError":
+        return "この認証器・ブラウザ・OS が要求した方式に対応していません。";
+      case "InvalidStateError":
+        return "既に登録済みの認証器などの状態エラーです。";
+      case "AbortError":
+        return "操作が中断されました。";
+      case "PrfNotSupported":
+        return "PRF 拡張の結果が返りませんでした。OS・ブラウザ・認証器が PRF に対応していない可能性があります (iOS 18.4 以降・macOS 15 以降の iCloud Keychain 等)。";
+      case "OperationError":
+        return "復号に失敗しました。別のパスキーで暗号化された暗号文か、暗号文が壊れている可能性があります。";
+      default:
+        return "想定外のエラーです。状態ログのエラー名を確認してください。";
+    }
+  }
+
+  function showPkError(el, err, actionLabel) {
+    log(webAuthnHint(err), null, true);
+    showResult(el, false,
+      actionLabel + "に失敗しました。<br>" +
+      "エラー名: <span class=\"plain err-name\"></span><br>" +
+      "エラーメッセージ: <span class=\"plain err-msg\"></span><br>" +
+      webAuthnHint(err));
+    el.querySelector(".err-name").textContent = (err && err.name) || "Error";
+    el.querySelector(".err-msg").textContent =
+      (err && err.message) || "(メッセージなし)";
+  }
+
+  function syntheticError(name, message) {
+    var err = new Error(message);
+    err.name = name;
+    return err;
+  }
+
+  function savePasskeyRecord() {
+    return openDb().then(function (db) {
+      return idbPut(db, "passkey", {
+        credentialIdB64: state.pkCredentialIdB64,
+        prfEnabled: state.pkPrfEnabled,
+        saltB64: state.pkSaltB64,
+        regStage: state.pkRegStage,
+        updatedAt: new Date().toISOString()
+      });
+    });
+  }
+
+  function ensurePkSalt() {
+    if (state.pkSaltB64) return Promise.resolve(b64ToBuf(state.pkSaltB64));
+    var salt = crypto.getRandomValues(new Uint8Array(32));
+    state.pkSaltB64 = bufToB64(salt.buffer);
+    return timed("PRF 用 salt (公開値) を生成して IndexedDB に保存", savePasskeyRecord)
+      .then(function () { return salt.buffer; });
+  }
+
+  function evalPrf() {
+    if (!location.hostname) {
+      return Promise.reject(syntheticError("SecurityError", "RP ID に使えるホスト名がありません"));
+    }
+    return ensurePkSalt().then(function (saltBuf) {
+      return timed("パスキー承認と PRF 評価 (承認待ち含む)", function () {
+        return navigator.credentials.get({
+          publicKey: {
+            challenge: crypto.getRandomValues(new Uint8Array(32)),
+            rpId: location.hostname,
+            allowCredentials: [{
+              type: "public-key",
+              id: b64ToBuf(state.pkCredentialIdB64)
+            }],
+            userVerification: "required",
+            extensions: { prf: { eval: { first: new Uint8Array(saltBuf) } } }
+          }
+        }).then(function (cred) {
+          var ext = cred && cred.getClientExtensionResults
+            ? cred.getClientExtensionResults() : {};
+          var first = ext && ext.prf && ext.prf.results && ext.prf.results.first;
+          if (!first) {
+            throw syntheticError("PrfNotSupported", "prf.results.first が返りませんでした");
+          }
+          return first;
+        });
+      });
+    }).then(function (prfOutput) {
+      log("PRF 出力を取得しました: " + prfOutput.byteLength +
+        " バイト (生値は表示・保存しません)");
+      return prfOutput;
+    });
+  }
+
+  function derivePkAesKey(prfOutput, usages) {
+    return crypto.subtle.importKey("raw", prfOutput, "HKDF", false, ["deriveKey"])
+      .then(function (hkdfKey) {
+        return crypto.subtle.deriveKey(
+          {
+            name: "HKDF",
+            hash: "SHA-256",
+            salt: b64ToBuf(state.pkSaltB64),
+            info: new TextEncoder().encode("browser-key-vault-v1")
+          },
+          hkdfKey,
+          { name: "AES-GCM", length: 256 },
+          false,
+          usages
+        );
+      });
+  }
+
+  var REG_STAGES = [
+    { id: "A",
+      desc: "PRF拡張あり / residentKey: preferred / userVerification: required",
+      prf: true,
+      authSel: { residentKey: "preferred", userVerification: "required" } },
+    { id: "B",
+      desc: "PRF拡張なし / residentKey: preferred / userVerification: preferred",
+      prf: false,
+      authSel: { residentKey: "preferred", userVerification: "preferred" } },
+    { id: "C",
+      desc: "最小形 (authenticatorSelection なし / extensions なし)",
+      prf: false,
+      authSel: null }
+  ];
+
+  function regCreateOptions(stage) {
+    var publicKey = {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: "ブラウザ鍵試作", id: location.hostname },
+      user: {
+        id: crypto.getRandomValues(new Uint8Array(16)),
+        name: "tanu-test",
+        displayName: "タヌさん試作"
+      },
+      pubKeyCredParams: [
+        { type: "public-key", alg: -7 },
+        { type: "public-key", alg: -257 }
+      ]
+    };
+    if (stage.authSel) publicKey.authenticatorSelection = stage.authSel;
+    if (stage.prf) publicKey.extensions = { prf: {} };
+    return { publicKey: publicKey };
+  }
+
+  function attemptRegisterStage(index, errors) {
+    var stage = REG_STAGES[index];
+    var start = performance.now();
+    log("段" + stage.id + " を試します: " + stage.desc + " (承認待ち含む)");
+    return navigator.credentials.create(regCreateOptions(stage)).then(function (cred) {
+      log("段" + stage.id + " 成功", performance.now() - start, false);
+      return { cred: cred, stage: stage };
+    }, function (err) {
+      errors.push({ stage: stage, err: err });
+      var hasNext = index + 1 < REG_STAGES.length;
+      log("段" + stage.id + " 失敗: " + errName(err) +
+        (hasNext
+          ? " — 次の段" + REG_STAGES[index + 1].id + " へ進みます"
+          : " — 全段失敗"),
+        performance.now() - start, true);
+      if (!hasNext) throw err;
+      return attemptRegisterStage(index + 1, errors);
+    });
+  }
+
+  function showRegFailure(errors) {
+    var last = errors[errors.length - 1];
+    log(webAuthnHint(last.err), null, true);
+    showResult(els.pkResult, false,
+      "パスキー登録に失敗しました (段A〜段Cすべて失敗)。");
+    errors.forEach(function (item) {
+      var line = document.createElement("div");
+      line.textContent = "段" + item.stage.id + ": " +
+        ((item.err && item.err.name) || "Error") + ": " +
+        ((item.err && item.err.message) || "(メッセージなし)");
+      els.pkResult.appendChild(line);
+    });
+    var hint = document.createElement("div");
+    hint.textContent = webAuthnHint(last.err) +
+      " 上部の「診断をコピー」で環境診断を貼ってください。";
+    els.pkResult.appendChild(hint);
+  }
+
+  function registerPasskey() {
+    if (!state.pkSupported) {
+      showPkError(els.pkResult,
+        syntheticError("NotSupportedError", "PublicKeyCredential が使えません"), "パスキー登録");
+      return;
+    }
+    if (!location.hostname) {
+      showPkError(els.pkResult,
+        syntheticError("SecurityError", "RP ID に使えるホスト名がありません"), "パスキー登録");
+      return;
+    }
+    if (state.pkCredentialIdB64 && !pkRegArmed) {
+      pkRegArmed = true;
+      els.pkRegBtn.textContent = "本当に登録し直す (保存済み暗号文は復号できなくなります)";
+      log("パスキーの登録し直しは既存の暗号文を復号不能にします。もう一度押すと実行します");
+      return;
+    }
+    disarm();
+    state.pkRegistering = true;
+    refreshUi();
+    var errors = [];
+    var prfEnabled = null;
+    var successStage = null;
+    attemptRegisterStage(0, errors).then(function (result) {
+      successStage = result.stage;
+      var cred = result.cred;
+      var ext = cred && cred.getClientExtensionResults
+        ? cred.getClientExtensionResults() : {};
+      var enabled = ext && ext.prf ? ext.prf.enabled : undefined;
+      prfEnabled = typeof enabled === "boolean" ? enabled : null;
+      state.pkCredentialIdB64 = bufToB64(cred.rawId);
+      state.pkPrfEnabled = prfEnabled;
+      state.pkRegStage = "段" + result.stage.id;
+      if (!state.pkSaltB64) {
+        state.pkSaltB64 = bufToB64(crypto.getRandomValues(new Uint8Array(32)).buffer);
+      }
+      state.pkCipherRecord = null;
+      return timed("credential ID と salt を IndexedDB に保存", function () {
+        return savePasskeyRecord().then(function () {
+          return openDb().then(function (db) {
+            return idbDelete(db, "passkeyCipher");
+          });
+        });
+      });
+    }).then(function () {
+      state.pkRegistering = false;
+      els.pkDecResult.className = "result";
+      refreshUi();
+      log("パスキーを登録しました (段" + successStage.id + ")。prf.enabled: " +
+        (prfEnabled === null ? "不明 (返らなかった)" : String(prfEnabled)));
+      var head = "段" + successStage.id + "で登録できました。";
+      if (prfEnabled === false) {
+        showResult(els.pkResult, false,
+          head + "ただし prf.enabled は false でした。PRF 未対応の可能性があります。" +
+          "「PRF 評価を試す」で実際に返るか確認してください。");
+      } else if (prfEnabled === null) {
+        showResult(els.pkResult, true,
+          head + (successStage.prf
+            ? "prf.enabled は返らなかったため不明です。"
+            : "この段は PRF 拡張なしで登録したため prf.enabled は不明です。") +
+          "「PRF 評価を試す」で判定してください。");
+      } else {
+        showResult(els.pkResult, true,
+          head + "prf.enabled = true です。「PRF 評価を試す」か、そのまま暗号化へ進めます。");
+      }
+    }, function (err) {
+      state.pkRegistering = false;
+      refreshUi();
+      if (successStage) {
+        showPkError(els.pkResult, err,
+          "登録記録の保存 (段" + successStage.id + "で登録自体は成功)");
+      } else if (errors.length) {
+        showRegFailure(errors);
+      } else {
+        showPkError(els.pkResult, err, "パスキー登録");
+      }
+    });
+  }
+
+  function tryPrfEval() {
+    evalPrf().then(function (prfOutput) {
+      showResult(els.pkResult, true,
+        "PRF 評価が返りました: " + prfOutput.byteLength +
+        " バイト (生値は表示しません)。この出力から暗号鍵を導出できます。");
+    }).catch(function (err) {
+      showPkError(els.pkResult, err, "PRF 評価");
+    });
+  }
+
+  function encryptWithPasskey() {
+    var plaintext = els.pkSecretIn.value;
+    if (!plaintext) {
+      log("テスト秘密が空です。偽の文字列を入れてください", null, true);
+      return;
+    }
+    evalPrf().then(function (prfOutput) {
+      return timed("PRF 出力 → HKDF-SHA256 で AES-GCM-256 鍵を導出", function () {
+        return derivePkAesKey(prfOutput, ["encrypt"]);
+      });
+    }).then(function (aesKey) {
+      var iv = crypto.getRandomValues(new Uint8Array(12));
+      return timed("AES-GCM で暗号化 (ランダム IV)", function () {
+        return crypto.subtle.encrypt(
+          { name: "AES-GCM", iv: iv }, aesKey, new TextEncoder().encode(plaintext)
+        );
+      }).then(function (ciphertext) {
+        return { iv: iv, ciphertext: ciphertext };
+      });
+    }).then(function (enc) {
+      return sha256Hex(plaintext).then(function (hash) {
+        return {
+          ciphertextB64: bufToB64(enc.ciphertext),
+          ivB64: bufToB64(enc.iv.buffer),
+          plaintextSha256: hash,
+          createdAt: new Date().toISOString()
+        };
+      });
+    }).then(function (record) {
+      return timed("暗号文を IndexedDB に保存", function () {
+        return openDb().then(function (db) {
+          return idbPut(db, "passkeyCipher", record);
+        });
+      }).then(function () { return record; });
+    }).then(function (record) {
+      state.pkCipherRecord = record;
+      els.pkDecResult.className = "result";
+      refreshUi();
+      log("パスキーで暗号化して保存しました。暗号文は " +
+        Math.round(record.ciphertextB64.length * 3 / 4) + " バイトです");
+      showResult(els.pkResult, true,
+        "パスキーで暗号化して保存しました。復号にはもう一度パスキー承認が必要です。");
+    }).catch(function (err) {
+      showPkError(els.pkResult, err, "パスキー暗号化");
+    });
+  }
+
+  function decryptWithPasskey() {
+    var record = state.pkCipherRecord;
+    if (!record) return;
+    evalPrf().then(function (prfOutput) {
+      return timed("PRF 出力 → HKDF-SHA256 で AES-GCM-256 鍵を導出", function () {
+        return derivePkAesKey(prfOutput, ["decrypt"]);
+      });
+    }).then(function (aesKey) {
+      return timed("AES-GCM で復号", function () {
+        return crypto.subtle.decrypt(
+          { name: "AES-GCM", iv: new Uint8Array(b64ToBuf(record.ivB64)) },
+          aesKey,
+          b64ToBuf(record.ciphertextB64)
+        );
+      });
+    }).then(function (plainBuf) {
+      var plaintext = new TextDecoder().decode(plainBuf);
+      return sha256Hex(plaintext).then(function (hash) {
+        var matches = record.plaintextSha256
+          ? hash === record.plaintextSha256
+          : plaintext === els.pkSecretIn.value;
+        log(matches
+          ? "パスキーで復号できました。暗号化時点のテスト秘密と一致しています"
+          : "パスキーで復号できましたが、暗号化時点のテスト秘密とは一致しません", null, !matches);
+        showResult(els.pkDecResult, matches,
+          "復号結果: <span class=\"plain\"></span><br>" +
+          (matches
+            ? "暗号化時点のテスト秘密と一致しました。"
+            : "暗号化時点のテスト秘密とは一致しません。"));
+        els.pkDecResult.querySelector(".plain").textContent = plaintext;
+      });
+    }).catch(function (err) {
+      showPkError(els.pkDecResult, err, "パスキー復号");
+    });
+  }
+
+  // ---------- 環境診断 ----------
+  function policyAllows(feature) {
+    try {
+      if (!document.featurePolicy ||
+          typeof document.featurePolicy.allowsFeature !== "function") {
+        return "判定不可 (featurePolicy API なし)";
+      }
+      return String(document.featurePolicy.allowsFeature(feature));
+    } catch (err) {
+      return "判定不可 (" + errName(err) + ")";
+    }
+  }
+
+  function collectDiag() {
+    var inIframe;
+    try {
+      inIframe = window.self !== window.top;
+    } catch (err) {
+      inIframe = "判定不可 (" + errName(err) + ")";
+    }
+    state.diag = {
+      hostname: location.hostname || "(空)",
+      origin: location.origin || "(空)",
+      secureContext: String(window.isSecureContext),
+      inIframe: String(inIframe),
+      publicKeyCredential: window.PublicKeyCredential ? "あり" : "なし",
+      credentials: navigator.credentials ? "あり" : "なし",
+      policyCreate: policyAllows("publickey-credentials-create"),
+      policyGet: policyAllows("publickey-credentials-get"),
+      uvpaa: "確認中…",
+      userAgent: navigator.userAgent || "(空)"
+    };
+  }
+
+  function diagRows() {
+    var d = state.diag;
+    return [
+      ["location.hostname", d.hostname],
+      ["location.origin", d.origin],
+      ["isSecureContext", d.secureContext],
+      ["iframe内 (window.self !== window.top)", d.inIframe],
+      ["PublicKeyCredential", d.publicKeyCredential],
+      ["navigator.credentials", d.credentials],
+      ["featurePolicy publickey-credentials-create", d.policyCreate],
+      ["featurePolicy publickey-credentials-get", d.policyGet],
+      ["isUserVerifyingPlatformAuthenticatorAvailable()", d.uvpaa],
+      ["navigator.userAgent", d.userAgent]
+    ];
+  }
+
+  function renderDiag() {
+    els.diagList.textContent = "";
+    diagRows().forEach(function (row) {
+      var dt = document.createElement("dt");
+      dt.textContent = row[0];
+      var dd = document.createElement("dd");
+      dd.textContent = row[1];
+      els.diagList.appendChild(dt);
+      els.diagList.appendChild(dd);
+    });
+  }
+
+  function diagText() {
+    var lines = ["環境診断 (" + new Date().toISOString() + ")"];
+    diagRows().forEach(function (row) {
+      lines.push(row[0] + ": " + row[1]);
+    });
+    return lines.join("\n");
+  }
+
+  function copyDiag() {
+    var text = diagText();
+    function showFallback(reason) {
+      els.diagFallback.hidden = false;
+      els.diagText.value = text;
+      els.diagText.focus();
+      els.diagText.select();
+      var done = false;
+      try { done = document.execCommand("copy"); } catch (err) { done = false; }
+      if (done) {
+        log("環境診断をコピーしました (選択欄も表示しています)");
+        showResult(els.diagResult, true,
+          "診断をコピーしました。下の欄からも選択してコピーできます。");
+      } else {
+        log("環境診断の自動コピーは失敗しました: " + reason +
+          "。表示した欄を選択して手動でコピーしてください", null, true);
+        showResult(els.diagResult, false,
+          "自動コピーに失敗しました (" + reason + ")。" +
+          "下の欄が選択済みなので、手動でコピーしてください。");
+      }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        els.diagFallback.hidden = true;
+        log("環境診断をコピーしました");
+        showResult(els.diagResult, true, "診断をコピーしました。チャットに貼れます。");
+      }, function (err) {
+        showFallback(errName(err));
+      });
+    } else {
+      showFallback("clipboard API なし");
+    }
+  }
+
+  function initDiag() {
+    collectDiag();
+    renderDiag();
+    els.diagCopyBtn.addEventListener("click", copyDiag);
+    log("環境診断: hostname=" + state.diag.hostname +
+      " / iframe内=" + state.diag.inIframe +
+      " / isSecureContext=" + state.diag.secureContext +
+      " / policy create=" + state.diag.policyCreate +
+      " / policy get=" + state.diag.policyGet);
+    if (window.PublicKeyCredential &&
+        typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === "function") {
+      PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+        .then(function (available) {
+          state.diag.uvpaa = String(available);
+          renderDiag();
+          log("isUserVerifyingPlatformAuthenticatorAvailable: " + String(available));
+        }, function (err) {
+          state.diag.uvpaa = "エラー: " + errName(err);
+          renderDiag();
+          log("isUserVerifyingPlatformAuthenticatorAvailable の確認に失敗: " +
+            errName(err), null, true);
+        });
+    } else {
+      state.diag.uvpaa = "判定不可 (API なし)";
+      renderDiag();
+    }
+  }
+
+  // ---------- 起動 ----------
+  function chip(text, bad) {
+    var span = document.createElement("span");
+    span.className = "chip" + (bad ? " bad" : "");
+    span.textContent = text;
+    els.envChips.appendChild(span);
+  }
+
+  function init() {
+    initDiag();
+    var hasSubtle = !!(window.crypto && crypto.subtle);
+    var hasIdb = !!window.indexedDB;
+    state.pkSupported = !!window.PublicKeyCredential &&
+      !!(navigator.credentials && navigator.credentials.create && navigator.credentials.get);
+    chip("isSecureContext: " + window.isSecureContext, !window.isSecureContext);
+    chip("crypto.subtle: " + (hasSubtle ? "あり" : "なし"), !hasSubtle);
+    chip("IndexedDB: " + (hasIdb ? "あり" : "なし"), !hasIdb);
+    chip("PublicKeyCredential: " + (state.pkSupported ? "あり" : "なし"), !state.pkSupported);
+    chip("RP ID: " + (location.hostname || "(なし)"), !location.hostname);
+    if (!state.pkSupported) {
+      log("PublicKeyCredential が使えません。アプリ内ブラウザで塞がれている場合は、Safari 等の通常ブラウザで開いてください", null, true);
+    }
+
+    if (!hasSubtle) {
+      els.envError.className = "result show ng";
+      els.envError.textContent =
+        "crypto.subtle が利用できません。非セキュアコンテキスト (HTTPS でない、または file:// など) では WebCrypto の鍵生成が使えません。" +
+        " isSecureContext=" + window.isSecureContext + " です。HTTPS のページで開いてください。";
+      els.genBtn.disabled = true;
+      els.pkRegBtn.disabled = true;
+      els.pkStatus.textContent = "crypto.subtle が無いため、パスキー解錠も使えません";
+      els.keyStatus.textContent = "鍵なし — crypto.subtle が無いため生成できません";
+      log("crypto.subtle が無いため停止しました (isSecureContext=" + window.isSecureContext + ")", null, true);
+      return;
+    }
+    if (!hasIdb) {
+      els.envError.className = "result show ng";
+      els.envError.textContent = "IndexedDB が利用できないため、鍵を保存できません。";
+      els.genBtn.disabled = true;
+      els.pkRegBtn.disabled = true;
+      els.pkStatus.textContent = "IndexedDB が無いため、パスキーの登録記録を保存できません";
+      log("IndexedDB が無いため停止しました", null, true);
+      return;
+    }
+
+    els.pkRegBtn.addEventListener("click", registerPasskey);
+    els.pkEvalBtn.addEventListener("click", tryPrfEval);
+    els.pkEncBtn.addEventListener("click", encryptWithPasskey);
+    els.pkDecBtn.addEventListener("click", decryptWithPasskey);
+    els.pkCopyCipherBtn.addEventListener("click", function () {
+      copyText(els.pkCipherOut.value, "パスキー暗号文 JSON", els.pkCipherOut);
+    });
+    els.genBtn.addEventListener("click", generateKey);
+    els.deleteBtn.addEventListener("click", deleteKey);
+    els.exportBtn.addEventListener("click", tryExport);
+    els.encBtn.addEventListener("click", encryptSecret);
+    els.decBtn.addEventListener("click", decryptSecret);
+    els.copyPubBtn.addEventListener("click", function () {
+      copyText(state.spkiB64, "公開鍵", els.pubKeyOut);
+    });
+    els.copyCipherBtn.addEventListener("click", function () {
+      copyText(els.cipherOut.value, "暗号文一式", els.cipherOut);
+    });
+
+    timed("IndexedDB から鍵と暗号文を読み戻し", function () {
+      return openDb().then(function (db) {
+        return Promise.all([
+          idbGet(db, "keyPair"),
+          idbGet(db, "cipher"),
+          idbGet(db, "passkey"),
+          idbGet(db, "passkeyCipher")
+        ]).then(function (values) {
+          return {
+            keyPair: values[0],
+            cipher: values[1],
+            passkey: values[2],
+            passkeyCipher: values[3]
+          };
+        });
+      });
+    }).then(function (loaded) {
+      if (loaded.passkey && loaded.passkey.credentialIdB64) {
+        state.pkCredentialIdB64 = loaded.passkey.credentialIdB64;
+        state.pkPrfEnabled = typeof loaded.passkey.prfEnabled === "boolean"
+          ? loaded.passkey.prfEnabled : null;
+        state.pkSaltB64 = loaded.passkey.saltB64 || "";
+        state.pkRegStage = loaded.passkey.regStage || "";
+        state.pkCipherRecord = loaded.passkeyCipher || null;
+      }
+      if (loaded.keyPair && loaded.keyPair.privateKey) {
+        state.privateKey = loaded.keyPair.privateKey;
+        state.publicKey = loaded.keyPair.publicKey;
+        state.spkiB64 = loaded.keyPair.spkiB64 || "";
+        state.fingerprint = loaded.keyPair.fingerprint || "";
+        state.cipherRecord = loaded.cipher || null;
+      }
+      refreshUi();
+      if (state.pkCredentialIdB64) {
+        log("保存済みパスキー記録を読み戻しました。prf.enabled: " +
+          (state.pkPrfEnabled === null ? "不明" : String(state.pkPrfEnabled)) +
+          (state.pkCipherRecord ? " / 保存済み暗号文あり。承認すれば復号できます" : " / 暗号文はまだありません"));
+      } else if (state.pkSupported) {
+        log("パスキーは未登録です。手順1で登録してください");
+      }
+      if (state.privateKey) {
+        log("保存済みの鍵を読み戻しました。指紋 " + state.fingerprint +
+          (state.cipherRecord ? " / 保存済み暗号文あり。そのまま復号できます" : " / 暗号文はまだありません"));
+      } else {
+        log("保存済みの ECDH 鍵はありません。手順2で鍵を生成してください");
+      }
+    }).catch(function (err) {
+      refreshUi();
+      log("IndexedDB の読み戻しに失敗しました: " + errName(err), null, true);
+    });
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
